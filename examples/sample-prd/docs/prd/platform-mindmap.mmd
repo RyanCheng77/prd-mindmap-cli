@@ -1,0 +1,15 @@
+flowchart LR
+  %% 示例任务管理 PRD 导图
+  subgraph MOD_CORE["CORE 示例模块 · 核心"]
+    direction TB
+    N_CORE_01["CORE-01 示例节点 · 单一源 待建设"]
+    N_CORE_02["CORE-02 示例节点 · 显式依赖 待确认"]
+  end
+  subgraph MOD_APP["APP 示例模块 · 应用"]
+    direction TB
+    N_APP_01["APP-01 示例节点 · 跨模块依赖 暂不做"]
+  end
+
+  %% Explicit Dependencies
+  N_CORE_01 --> N_CORE_02
+  N_CORE_02 --> N_APP_01

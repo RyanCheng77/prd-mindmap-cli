@@ -1,0 +1,97 @@
+{
+  "title": "示例任务管理 PRD 导图",
+  "subtitle": "单一源 JSON 示例。把示例模块换成这个项目自己的范围。",
+  "version": 1,
+  "updatedAt": "2026-12-22",
+  "statuses": [
+    "待建设",
+    "待确认",
+    "已完成·限定范围",
+    "暂不做"
+  ],
+  "boardStatuses": [
+    "已入板",
+    "待入板",
+    "暂不入板",
+    "未标注"
+  ],
+  "priorities": [
+    "P0",
+    "P1",
+    "P2",
+    "P3"
+  ],
+  "modules": [
+    {
+      "id": "CORE",
+      "title": "示例模块 · 核心",
+      "goal": "演示稳定模块编号，以及两个带显式依赖的功能节点。",
+      "features": [
+        {
+          "id": "CORE-01",
+          "title": "示例节点 · 单一源",
+          "status": "待建设",
+          "boardStatus": "待入板",
+          "priority": "P0",
+          "phase": "MVP",
+          "detail": "用这份 JSON 作为唯一事实来源，生成离线 HTML、Markdown、Mermaid 与规范化 JSON。",
+          "acceptance": "build 之后四份产物与源数据一致，check 退出码为 0。",
+          "risks": "不要手工修改生成文件。",
+          "dependencies": [],
+          "evidence": [],
+          "screenshots": [
+            {
+              "path": "./preview.svg",
+              "title": "虚构示例界面"
+            },
+            {
+              "path": "./workflow.svg",
+              "title": "虚构流程界面"
+            },
+            {
+              "path": "./summary.svg",
+              "title": "虚构概览界面"
+            }
+          ]
+        },
+        {
+          "id": "CORE-02",
+          "title": "示例节点 · 显式依赖",
+          "status": "待确认",
+          "boardStatus": "待入板",
+          "priority": "P1",
+          "phase": "MVP",
+          "detail": "在 dependencies 里写上游节点编号。关系网和 Mermaid 只认这个字段。",
+          "acceptance": "关系图能从 CORE-01 连到 CORE-02。",
+          "dependencies": [
+            "CORE-01"
+          ],
+          "evidence": [],
+          "screenshots": []
+        }
+      ]
+    },
+    {
+      "id": "APP",
+      "title": "示例模块 · 应用",
+      "goal": "演示第二个模块，以及跨模块依赖。",
+      "features": [
+        {
+          "id": "APP-01",
+          "title": "示例节点 · 跨模块依赖",
+          "status": "暂不做",
+          "boardStatus": "暂不入板",
+          "priority": "P2",
+          "phase": "Later",
+          "detail": "替换这些示例标题和说明。保留已经发出的编号，新节点只追加新编号。",
+          "acceptance": "check 通过，且没有复用旧编号。",
+          "dependencies": [
+            "CORE-02"
+          ],
+          "evidence": [],
+          "screenshots": []
+        }
+      ]
+    }
+  ]
+}
