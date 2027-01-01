@@ -1,6 +1,6 @@
 {
   "name": "prd-mindmap-cli",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Offline zero-dependency PRD mindmap generator and checker",
   "bin": {
     "prd-mindmap": "./cli.cjs"

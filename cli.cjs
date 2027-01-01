@@ -316,7 +316,7 @@ function buildArtifacts(options) {
 
   const model = validation.model;
   const files = {
-    [path.join(outDir, `${stem}.html`)]: renderHtml(model, { stem }),
+    [path.join(outDir, `${stem}.html`)]: renderHtml(model, { stem, source: rawData }),
     [path.join(outDir, `${stem}.md`)]: renderMarkdown(model, { stem }),
     [path.join(outDir, `${stem}.mmd`)]: renderMermaid(model),
     [path.join(outDir, `${stem}.resolved.json`)]: renderResolvedJson(model),

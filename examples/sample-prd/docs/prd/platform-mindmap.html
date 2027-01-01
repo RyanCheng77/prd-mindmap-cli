@@ -114,6 +114,7 @@ button.tab-btn.active,button.toggle-btn.active{background:var(--accent-soft);col
 .branch[open]>summary .twist::after{content:'-'}
 .branch>summary .mod-id{font:700 12px/1 var(--mono);padding:3px 7px;border-radius:6px;background:var(--accent);color:#fff}
 .branch>summary .mod-count{margin-left:auto;font-size:12px;font-weight:500;color:var(--text-muted)}
+.branch>summary [data-rename-module],.branch>summary .mod-count{flex-shrink:0;white-space:nowrap}
 .mod-goal{margin:8px 0 0 18px;padding:8px 12px;border-left:3px solid var(--accent);background:var(--surface-subtle);border-radius:0 8px 8px 0;font-size:12.5px;color:var(--text-secondary)}
 .leaves{margin:10px 0 12px 18px;padding-left:16px;border-left:2px solid var(--border);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
 .leaf{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:13px 14px;cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:border-color .15s,box-shadow .15s,transform .12s}
@@ -122,7 +123,7 @@ button.tab-btn.active,button.toggle-btn.active{background:var(--accent-soft);col
 .leaf-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .leaf-id{font:700 12px/1.2 var(--mono);color:var(--accent)}
 .leaf-title{font-size:14.5px;font-weight:650;color:var(--text);line-height:1.38}
-.leaf-desc{margin:0;font-size:12.5px;color:var(--text-secondary);line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.leaf-desc{margin:0;font-size:12.5px;color:var(--text-secondary);line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .leaf-foot{margin-top:auto;padding-top:8px;border-top:1px solid var(--border);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .mini-btn{padding:3px 8px;font-size:11.5px;border-radius:6px;background:var(--surface-subtle);border:1px solid var(--border);color:var(--text-secondary)}
 .mini-btn:hover{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-border)}
@@ -223,6 +224,32 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
   .branch:before{left:-16px;width:15px}
   header.hero h1{font-size:22px}
 }
+.wrap,.drawer,dialog,header{overflow-wrap:anywhere}
+.toolbar-row select,.branch>summary>*{min-width:0;max-width:100%}
+.badge{white-space:normal}
+.leaf-title{cursor:text}
+.leaf .lineage{color:var(--text-secondary);margin:0;font-size:12px}
+.detailed .leaf-desc{-webkit-line-clamp:unset;white-space:pre-wrap}
+.edit-actions{display:flex;flex-wrap:wrap;gap:6px}
+.edit-form{display:grid;gap:10px}
+.edit-form label,dialog label{display:grid;gap:4px}
+textarea{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;padding:8px;resize:vertical;width:100%}
+dialog{color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:14px;width:min(680px,calc(100% - 24px));max-height:90dvh;box-shadow:var(--shadow-lg)}
+dialog::backdrop{background:rgba(12,19,34,.55)}
+dialog h2{margin-top:0}
+dialog .edit-actions{margin-top:10px}
+dialog input{max-width:100%}
+.compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.compare pre{white-space:pre-wrap;margin:4px 0;overflow-wrap:anywhere}
+#editFeedback{flex-basis:100%;font-size:12px;color:var(--text-secondary);white-space:pre-line}
+#editFeedback:empty,#featureEditError:empty,#titleError:empty{display:none}
+@media(max-width:680px){
+  .toolbar{position:static}
+  .branch>summary{gap:6px;padding-inline:8px}
+  .branch>summary .mod-id{flex-shrink:0;white-space:nowrap}
+  input[type="search"]{min-width:0;flex-basis:100%}
+  .leaves{grid-template-columns:minmax(0,1fr);margin-left:5px;padding-left:8px}
+}
 </style>
 </head>
 <body>
@@ -235,7 +262,8 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
     </div>
     <div class="hero-actions">
       <button type="button" class="hero-btn" id="themeBtn" aria-label="切换明暗主题">切换暗色</button>
-      <button type="button" class="hero-btn" id="exportBtn">导出 JSON</button>
+      <button type="button" class="hero-btn" id="exportBtn">导出规范化 JSON</button>
+      <button type="button" class="hero-btn" id="exportSource">导出源 JSON</button>
     </div>
   </div>
 </header>
@@ -246,7 +274,7 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
   <section class="panel">
     <div class="toolbar">
       <div class="toolbar-row">
-        <input id="q" type="search" placeholder="搜索编号、功能名、目标说明、验收标准、依赖或证据..." aria-label="关键词搜索">
+        <input id="q" type="search" placeholder="搜索编号、名称、说明或来源…" aria-label="关键词搜索">
         <select id="modFilter" aria-label="模块筛选"></select>
         <select id="statusFilter" aria-label="状态筛选"></select>
         <select id="tierFilter" aria-label="入板与优先级筛选"></select>
@@ -261,12 +289,21 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
         </div>
         <div id="mapActions" style="display:flex;gap:6px;flex-wrap:wrap;margin-left:auto">
           <button type="button" class="toggle-btn" id="expandCardsBtn">展开全部卡片</button>
+          <button type="button" id="densityBtn" aria-pressed="false">详尽卡片</button>
           <button type="button" id="openModsBtn">展开模块</button>
           <button type="button" id="closeModsBtn">收起模块</button>
         </div>
       </div>
     </div>
 
+    <div class="toolbar-row edit-actions" style="margin-top:12px">
+      <button type="button" id="undoEdit">撤销</button>
+      <button type="button" id="redoEdit">重做</button>
+      <button type="button" id="mergeOpen">非覆盖合并</button>
+      <button type="button" id="viewConflicts" hidden></button>
+      <button type="button" id="resetSource">重置回构建基准</button>
+      <div id="editFeedback" role="status"></div>
+    </div>
     <div class="toolbar-meta">
       <div id="count" aria-live="polite"></div>
       <div class="legend" id="legend"></div>
@@ -280,7 +317,7 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
 
   <footer class="page-foot">
     <span>版本 v1 · 更新 2026-12-22 · 零外链纯离线 HTML</span>
-    <span>快捷键：卡片聚焦后按 Enter/Space 展开预览 · 点击卡片打开详情抽屉 · Esc 关闭灯箱或抽屉</span>
+    <span>快捷键：聚焦卡片后按 Enter 新增同级、Tab 新增子节点、空格展开预览 · Shift+Tab 向前移动焦点</span>
   </footer>
 </main>
 
@@ -312,15 +349,655 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
   </div>
 </div>
 
+<dialog id="titleDialog" aria-labelledby="titleDialogHeading">
+  <h2 id="titleDialogHeading"></h2>
+  <form id="titleForm">
+    <label>标题<input id="nodeTitleInput" autofocus required></label>
+    <p id="titleError" role="status"></p>
+    <div class="edit-actions"><button type="submit">保存标题</button><button type="button" id="cancelTitle">取消</button></div>
+  </form>
+</dialog>
+<dialog id="mergeDialog" aria-labelledby="mergeHeading">
+  <h2 id="mergeHeading">非覆盖合并</h2>
+  <label>选取候选 JSON<input type="file" id="mergeFile" accept=".json,application/json"></label>
+  <label>或粘贴候选 JSON<textarea id="mergeText" rows="6"></textarea></label>
+  <div class="edit-actions">
+    <button type="button" id="previewMerge">预览合并</button>
+    <button type="button" id="applyMerge" disabled>确认合并</button>
+    <button type="button" id="mergeClose">关闭</button>
+  </div>
+  <div id="mergePreview" aria-live="polite"></div>
+</dialog>
+<dialog id="conflictDialog" aria-labelledby="conflictHeading">
+  <h2 id="conflictHeading">待讨论</h2><div id="conflictList"></div>
+  <button type="button" id="closeConflicts">关闭</button>
+</dialog>
+<script id="prd-source" type="application/json">{"title":"示例任务管理 PRD 导图","subtitle":"单一源 JSON 示例。把示例模块换成这个项目自己的范围。","version":1,"updatedAt":"2026-12-22","statuses":["待建设","待确认","已完成·限定范围","暂不做"],"boardStatuses":["已入板","待入板","暂不入板","未标注"],"priorities":["P0","P1","P2","P3"],"modules":[{"id":"CORE","title":"示例模块 · 核心","goal":"演示稳定模块编号，以及两个带显式依赖的功能节点。","features":[{"id":"CORE-01","title":"示例节点 · 单一源","status":"待建设","boardStatus":"待入板","priority":"P0","phase":"MVP","detail":"用这份 JSON 作为唯一事实来源，生成离线 HTML、Markdown、Mermaid 与规范化 JSON。","acceptance":"build 之后四份产物与源数据一致，check 退出码为 0。","risks":"不要手工修改生成文件。","dependencies":[],"evidence":[],"screenshots":[{"path":"./preview.svg","title":"虚构示例界面"},{"path":"./workflow.svg","title":"虚构流程界面"},{"path":"./summary.svg","title":"虚构概览界面"}]},{"id":"CORE-02","title":"示例节点 · 显式依赖","status":"待确认","boardStatus":"待入板","priority":"P1","phase":"MVP","detail":"在 dependencies 里写上游节点编号。关系网和 Mermaid 只认这个字段。","acceptance":"关系图能从 CORE-01 连到 CORE-02。","dependencies":["CORE-01"],"evidence":[],"screenshots":[]}]},{"id":"APP","title":"示例模块 · 应用","goal":"演示第二个模块，以及跨模块依赖。","features":[{"id":"APP-01","title":"示例节点 · 跨模块依赖","status":"暂不做","boardStatus":"暂不入板","priority":"P2","phase":"Later","detail":"替换这些示例标题和说明。保留已经发出的编号，新节点只追加新编号。","acceptance":"check 通过，且没有复用旧编号。","dependencies":["CORE-02"],"evidence":[],"screenshots":[]}]}]}</script>
 <script id="prd-data" type="application/json">{"schemaVersion":"1.0","title":"示例任务管理 PRD 导图","subtitle":"单一源 JSON 示例。把示例模块换成这个项目自己的范围。","description":"","version":1,"updatedAt":"2026-12-22","principles":[],"facets":{"statuses":["待建设","待确认","已完成·限定范围","暂不做"],"boardStatuses":["已入板","待入板","暂不入板","未标注"],"priorities":["P0","P1","P2","P3"]},"summary":{"modules":2,"features":3,"dependencyEdges":2,"screenshots":3,"statusCounts":{"待建设":1,"待确认":1,"暂不做":1},"boardStatusCounts":{"待入板":2,"暂不入板":1},"priorityCounts":{"P0":1,"P1":1,"P2":1}},"modules":[{"id":"CORE","title":"示例模块 · 核心","goal":"演示稳定模块编号，以及两个带显式依赖的功能节点。","summary":"","features":[{"id":"CORE-01","moduleId":"CORE","moduleTitle":"示例模块 · 核心","title":"示例节点 · 单一源","status":"待建设","boardStatus":"待入板","priority":"P0","phase":"MVP","owner":"","tags":[],"detail":"用这份 JSON 作为唯一事实来源，生成离线 HTML、Markdown、Mermaid 与规范化 JSON。","acceptance":"build 之后四份产物与源数据一致，check 退出码为 0。","risks":"不要手工修改生成文件。","dependencies":[],"evidence":[],"screenshots":[{"path":"./preview.svg","title":"虚构示例界面","date":"","scope":"","visualSummary":""},{"path":"./workflow.svg","title":"虚构流程界面","date":"","scope":"","visualSummary":""},{"path":"./summary.svg","title":"虚构概览界面","date":"","scope":"","visualSummary":""}],"prd":null,"dependents":["CORE-02"]},{"id":"CORE-02","moduleId":"CORE","moduleTitle":"示例模块 · 核心","title":"示例节点 · 显式依赖","status":"待确认","boardStatus":"待入板","priority":"P1","phase":"MVP","owner":"","tags":[],"detail":"在 dependencies 里写上游节点编号。关系网和 Mermaid 只认这个字段。","acceptance":"关系图能从 CORE-01 连到 CORE-02。","risks":"","dependencies":["CORE-01"],"evidence":[],"screenshots":[],"prd":null,"dependents":["APP-01"]}]},{"id":"APP","title":"示例模块 · 应用","goal":"演示第二个模块，以及跨模块依赖。","summary":"","features":[{"id":"APP-01","moduleId":"APP","moduleTitle":"示例模块 · 应用","title":"示例节点 · 跨模块依赖","status":"暂不做","boardStatus":"暂不入板","priority":"P2","phase":"Later","owner":"","tags":[],"detail":"替换这些示例标题和说明。保留已经发出的编号，新节点只追加新编号。","acceptance":"check 通过，且没有复用旧编号。","risks":"","dependencies":["CORE-02"],"evidence":[],"screenshots":[],"prd":null,"dependents":[]}]}],"graph":{"nodes":[{"id":"CORE-01","title":"示例节点 · 单一源","moduleId":"CORE","moduleTitle":"示例模块 · 核心","status":"待建设","boardStatus":"待入板","priority":"P0","inDegree":0,"outDegree":1},{"id":"CORE-02","title":"示例节点 · 显式依赖","moduleId":"CORE","moduleTitle":"示例模块 · 核心","status":"待确认","boardStatus":"待入板","priority":"P1","inDegree":1,"outDegree":1},{"id":"APP-01","title":"示例节点 · 跨模块依赖","moduleId":"APP","moduleTitle":"示例模块 · 应用","status":"暂不做","boardStatus":"暂不入板","priority":"P2","inDegree":1,"outDegree":0}],"edges":[{"from":"CORE-01","to":"CORE-02","relation":"prerequisite"},{"from":"CORE-02","to":"APP-01","relation":"prerequisite"}]}}</script>
-<script id="prd-meta" type="application/json">{"stem":"platform-mindmap","downloadFileName":"platform-mindmap.resolved.json"}</script>
+<script id="prd-meta" type="application/json">{"stem":"platform-mindmap","docKey":"604cf32bb707df8ee32a9f67eb59ff940ab715f33cf30a9bf646a6545cbcc682","downloadFileName":"platform-mindmap.resolved.json"}</script>
 <script>
 (function () {
   'use strict';
-  const model = JSON.parse(document.getElementById('prd-data').textContent);
+  let model = JSON.parse(document.getElementById('prd-data').textContent);
   const appMeta = JSON.parse(document.getElementById('prd-meta').textContent);
-  const allFeatures = model.modules.flatMap((m) => m.features);
-  const featureById = new Map(allFeatures.map((f) => [f.id, f]));
+  let allFeatures = model.modules.flatMap((m) => m.features);
+  let featureById = new Map(allFeatures.map((f) => [f.id, f]));
+  const baseline = JSON.parse(document.getElementById('prd-source').textContent);
+  const assets = {
+    evidence: new Set(allFeatures.flatMap((f) => f.evidence.map((entry) => entry.path))),
+    screenshots: new Set(allFeatures.flatMap((f) => f.screenshots.map((entry) => entry.path))),
+  };
+  const { validateAndNormalize, DEFAULT_STATUSES } = (function createValidator(checkAsset) {
+  const DEFAULT_STATUSES = [
+    '待建设',
+    '待确认',
+    '进行中',
+    '局部实现·待完善',
+    '已有实现·待验收',
+    '已完成·限定范围',
+    '已验收·限定范围',
+    '暂不做',
+    '已废弃',
+    'planned',
+    'tbd',
+    'in-progress',
+    'partial',
+    'done',
+    'deferred',
+    'deprecated',
+  ];
+
+  const MODULE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/;
+  const FEATURE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$/;
+
+  function isNonEmptyString(val) {
+    return typeof val === 'string' && val.trim().length > 0;
+  }
+
+  function normalizeEvidenceItem(item) {
+    if (typeof item === 'string') {
+      const trimmed = item.trim();
+      return { path: trimmed, label: trimmed };
+    }
+    if (item && typeof item === 'object') {
+      const p = typeof item.path === 'string' ? item.path.trim() : '';
+      const label = isNonEmptyString(item.label) ? item.label.trim() : p;
+      return { path: p, label };
+    }
+    return { path: '', label: '' };
+  }
+
+  function normalizeScreenshotItem(shot) {
+    if (!shot || typeof shot !== 'object') return null;
+    return {
+      path: typeof shot.path === 'string' ? shot.path.trim() : '',
+      title: typeof shot.title === 'string' ? shot.title.trim() : '',
+      date: typeof shot.date === 'string' ? shot.date.trim() : '',
+      scope: typeof shot.scope === 'string' ? shot.scope.trim() : '',
+      visualSummary: typeof shot.visualSummary === 'string' ? shot.visualSummary.trim() : '',
+    };
+  }
+
+  function normalizeBoardStatus(feature) {
+    if (isNonEmptyString(feature.boardStatus)) return feature.boardStatus.trim();
+    if (typeof feature.inBoard === 'boolean') return feature.inBoard ? '已入板' : '暂不入板';
+    return '未标注';
+  }
+
+  function normalizePriority(feature) {
+    if (isNonEmptyString(feature.priority)) return feature.priority.trim();
+    return '未标注';
+  }
+
+  function normalizeFeature(rawFeature, mod) {
+    const title = isNonEmptyString(rawFeature.title)
+      ? rawFeature.title.trim()
+      : (isNonEmptyString(rawFeature.name) ? rawFeature.name.trim() : '');
+    const status = isNonEmptyString(rawFeature.status)
+      ? rawFeature.status.trim()
+      : (isNonEmptyString(rawFeature.maturity) ? rawFeature.maturity.trim() : '');
+    const detail = typeof rawFeature.detail === 'string'
+      ? rawFeature.detail.trim()
+      : (typeof rawFeature.summary === 'string' ? rawFeature.summary.trim() : '');
+    const acceptance = typeof rawFeature.acceptance === 'string' ? rawFeature.acceptance.trim() : '';
+    const risks = typeof rawFeature.risks === 'string'
+      ? rawFeature.risks.trim()
+      : (typeof rawFeature.boundary === 'string' ? rawFeature.boundary.trim() : '');
+    const phase = isNonEmptyString(rawFeature.phase)
+      ? rawFeature.phase.trim()
+      : (isNonEmptyString(rawFeature.slice) ? rawFeature.slice.trim() : '');
+    const owner = isNonEmptyString(rawFeature.owner) ? rawFeature.owner.trim() : '';
+    const tags = Array.isArray(rawFeature.tags)
+      ? rawFeature.tags.filter(isNonEmptyString).map((t) => t.trim())
+      : [];
+    const dependencies = Array.isArray(rawFeature.dependencies)
+      ? rawFeature.dependencies.map((d) => (typeof d === 'string' ? d.trim() : d))
+      : [];
+    const evidence = Array.isArray(rawFeature.evidence)
+      ? rawFeature.evidence.map(normalizeEvidenceItem)
+      : [];
+    const screenshots = Array.isArray(rawFeature.screenshots)
+      ? rawFeature.screenshots.map(normalizeScreenshotItem)
+      : [];
+    const prd = rawFeature.prd && typeof rawFeature.prd === 'object' ? { ...rawFeature.prd } : null;
+
+    return {
+      id: typeof rawFeature.id === 'string' ? rawFeature.id.trim() : '',
+      moduleId: mod.id,
+      moduleTitle: mod.title,
+      title,
+      status,
+      boardStatus: normalizeBoardStatus(rawFeature),
+      priority: normalizePriority(rawFeature),
+      phase,
+      owner,
+      tags,
+      detail,
+      acceptance,
+      risks,
+      dependencies,
+      evidence,
+      screenshots,
+      prd,
+      ...(typeof rawFeature.source === 'string' && { source: rawFeature.source }),
+      ...(typeof rawFeature.notes === 'string' && { notes: rawFeature.notes }),
+      ...(isNonEmptyString(rawFeature.mindmapParentId) && { mindmapParentId: rawFeature.mindmapParentId.trim() }),
+    };
+  }
+
+  function detectDependencyCycles(nodes, edges) {
+    const adj = new Map();
+    for (const n of nodes) adj.set(n.id, []);
+    for (const e of edges) {
+      if (adj.has(e.from)) adj.get(e.from).push(e.to);
+    }
+    const state = new Map(); // 0=unvisited, 1=visiting, 2=visited
+    const cycles = [];
+    const stack = [];
+
+    function dfs(u) {
+      state.set(u, 1);
+      stack.push(u);
+      for (const v of adj.get(u) || []) {
+        const st = state.get(v) || 0;
+        if (st === 1) {
+          const idx = stack.indexOf(v);
+          cycles.push(stack.slice(idx).concat(v).join(' -> '));
+        } else if (st === 0) {
+          dfs(v);
+        }
+      }
+      stack.pop();
+      state.set(u, 2);
+    }
+
+    for (const n of nodes) {
+      if ((state.get(n.id) || 0) === 0) dfs(n.id);
+    }
+    return cycles;
+  }
+
+  // Normalize the document in both Node and the browser. The caller checks local files.
+  function validateAndNormalize(rawData) {
+    const errors = [];
+    const warnings = [];
+
+    if (!rawData || typeof rawData !== 'object' || Array.isArray(rawData)) {
+      return { ok: false, errors: ['源 JSON 根节点必须为对象'], warnings, model: null };
+    }
+
+    if (!isNonEmptyString(rawData.title)) {
+      errors.push('缺少必填字段: title');
+    }
+    if (!Array.isArray(rawData.modules) || rawData.modules.length === 0) {
+      errors.push('缺少必填字段或为空: modules');
+    }
+
+    const allowedStatuses = Array.isArray(rawData.statuses) && rawData.statuses.length > 0
+      ? rawData.statuses.filter(isNonEmptyString).map((s) => s.trim())
+      : DEFAULT_STATUSES;
+
+    const allowedBoardStatuses = Array.isArray(rawData.boardStatuses) && rawData.boardStatuses.length > 0
+      ? rawData.boardStatuses.filter(isNonEmptyString).map((s) => s.trim())
+      : null;
+
+    const allowedPriorities = Array.isArray(rawData.priorities) && rawData.priorities.length > 0
+      ? rawData.priorities.filter(isNonEmptyString).map((s) => s.trim())
+      : null;
+
+    const moduleIdSet = new Set();
+    const featureIdSet = new Set();
+    const normalizedModules = [];
+    const allFeatures = [];
+
+    const modules = Array.isArray(rawData.modules) ? rawData.modules : [];
+    for (let mi = 0; mi < modules.length; mi++) {
+      const rawMod = rawData.modules[mi];
+      if (!rawMod || typeof rawMod !== 'object') {
+        errors.push(`modules[${mi}] 必须为对象`);
+        continue;
+      }
+      const modId = typeof rawMod.id === 'string' ? rawMod.id.trim() : '';
+      const modTitle = isNonEmptyString(rawMod.title)
+        ? rawMod.title.trim()
+        : (isNonEmptyString(rawMod.name) ? rawMod.name.trim() : '');
+
+      if (!MODULE_ID_RE.test(modId)) {
+        errors.push(`模块编号无效 (modules[${mi}].id): ${JSON.stringify(rawMod.id)}`);
+      } else if (moduleIdSet.has(modId)) {
+        errors.push(`模块编号重复: ${modId}`);
+      } else {
+        moduleIdSet.add(modId);
+      }
+
+      if (!modTitle) {
+        errors.push(`模块缺少标题 (modules[${mi}] / ${modId || 'unknown'})`);
+      }
+
+      if (!Array.isArray(rawMod.features) || rawMod.features.length === 0) {
+        errors.push(`模块 ${modId || mi} 缺少 features 或为空`);
+        continue;
+      }
+
+      const modObj = {
+        id: modId,
+        title: modTitle,
+        goal: typeof rawMod.goal === 'string' ? rawMod.goal.trim() : '',
+        summary: typeof rawMod.summary === 'string' ? rawMod.summary.trim() : '',
+        features: [],
+      };
+
+      for (let fi = 0; fi < rawMod.features.length; fi++) {
+        const rawFeat = rawMod.features[fi];
+        if (!rawFeat || typeof rawFeat !== 'object') {
+          errors.push(`模块 ${modId} 的 features[${fi}] 必须为对象`);
+          continue;
+        }
+
+        const feat = normalizeFeature(rawFeat, modObj);
+
+        if (!FEATURE_ID_RE.test(feat.id)) {
+          errors.push(`节点编号无效 (${modId}.features[${fi}]): ${JSON.stringify(rawFeat.id)}`);
+        } else if (featureIdSet.has(feat.id)) {
+          errors.push(`节点编号重复: ${feat.id}`);
+        } else {
+          featureIdSet.add(feat.id);
+        }
+
+        // Parent-child prefix check when feature ID uses `<moduleId>-...` convention
+        if (feat.id && modId && feat.id.includes('-')) {
+          const prefix = feat.id.split('-')[0];
+          if (prefix !== modId) {
+            errors.push(`节点 ${feat.id} 归属模块不一致：位于模块 ${modId} 下，但前缀为 ${prefix}`);
+          }
+        }
+
+        if (!feat.title) {
+          errors.push(`节点 ${feat.id || `${modId}[${fi}]`} 缺少必填字段: title`);
+        }
+        if (!feat.detail) {
+          errors.push(`节点 ${feat.id || `${modId}[${fi}]`} 缺少必填字段: detail`);
+        }
+        if ((rawFeat.status !== undefined || rawFeat.maturity !== undefined) && !allowedStatuses.includes(feat.status)) {
+          errors.push(`节点 ${feat.id || `${modId}[${fi}]`} 状态无效: ${JSON.stringify(feat.status)}（允许值：${allowedStatuses.join(' / ')}）`);
+        }
+        if (allowedBoardStatuses && feat.boardStatus !== '未标注' && !allowedBoardStatuses.includes(feat.boardStatus)) {
+          errors.push(`节点 ${feat.id} 入板状态无效: ${feat.boardStatus}`);
+        }
+        if (allowedPriorities && feat.priority !== '未标注' && !allowedPriorities.includes(feat.priority)) {
+          errors.push(`节点 ${feat.id} 优先级无效: ${feat.priority}`);
+        }
+
+        if (rawFeat.dependencies !== undefined && !Array.isArray(rawFeat.dependencies)) {
+          errors.push(`节点 ${feat.id} 的 dependencies 必须为数组`);
+        }
+        if (rawFeat.evidence !== undefined && !Array.isArray(rawFeat.evidence)) {
+          errors.push(`节点 ${feat.id} 的 evidence 必须为数组`);
+        }
+        if (rawFeat.screenshots !== undefined && !Array.isArray(rawFeat.screenshots)) {
+          errors.push(`节点 ${feat.id} 的 screenshots 必须为数组`);
+        }
+
+        for (const ev of feat.evidence) {
+          checkAsset?.(ev.path, feat.id, false, errors, warnings);
+        }
+        for (let si = 0; si < feat.screenshots.length; si++) {
+          const shot = feat.screenshots[si];
+          if (!shot || !shot.title || !shot.path) {
+            errors.push(`节点 ${feat.id} 截图[${si}] 缺少 title 或 path`);
+            continue;
+          }
+          checkAsset?.(shot.path, feat.id, true, errors, warnings, si);
+        }
+
+        modObj.features.push(feat);
+        allFeatures.push(feat);
+      }
+
+      normalizedModules.push(modObj);
+    }
+
+    const parentIndex = new Map(allFeatures.map((feature) => [feature.id, feature]));
+    for (const feature of allFeatures) {
+      if (!feature.mindmapParentId) continue;
+      const parent = parentIndex.get(feature.mindmapParentId);
+      if (!parent || parent.moduleId !== feature.moduleId) {
+        errors.push(`节点 ${feature.id} 的父节点必须位于同一模块`);
+        continue;
+      }
+      const visited = new Set([feature.id]);
+      let ancestor = parent;
+      while (ancestor) {
+        if (visited.has(ancestor.id)) {
+          errors.push(`节点 ${feature.id} 的父节点关系形成循环`);
+          break;
+        }
+        visited.add(ancestor.id);
+        ancestor = parentIndex.get(ancestor.mindmapParentId);
+      }
+    }
+
+    // Validate dependency references (must target an existing feature ID and not self)
+    const edges = [];
+    const edgeDedup = new Set();
+    const dependentsMap = new Map();
+    for (const f of allFeatures) dependentsMap.set(f.id, []);
+
+    for (const f of allFeatures) {
+      const cleanDeps = [];
+      for (const dep of f.dependencies) {
+        if (!isNonEmptyString(dep)) {
+          errors.push(`节点 ${f.id} 包含无效依赖项: ${JSON.stringify(dep)}`);
+          continue;
+        }
+        if (dep === f.id) {
+          errors.push(`节点 ${f.id} 不能依赖自身`);
+          continue;
+        }
+        if (!featureIdSet.has(dep)) {
+          errors.push(`节点 ${f.id} 引用了不存在的依赖节点: ${dep}`);
+          continue;
+        }
+        if (!cleanDeps.includes(dep)) {
+          cleanDeps.push(dep);
+        }
+        const edgeKey = `${dep}->${f.id}`;
+        if (!edgeDedup.has(edgeKey)) {
+          edgeDedup.add(edgeKey);
+          edges.push({ from: dep, to: f.id, relation: 'prerequisite' });
+          dependentsMap.get(dep).push(f.id);
+        }
+      }
+      f.dependencies = cleanDeps;
+    }
+
+    for (const f of allFeatures) {
+      f.dependents = dependentsMap.get(f.id) || [];
+    }
+
+    const cycles = detectDependencyCycles(allFeatures, edges);
+    for (const cyc of cycles) {
+      warnings.push(`检测到循环依赖链路: ${cyc}`);
+    }
+
+    // Compute summary stats
+    const statusCounts = Object.create(null);
+    const boardStatusCounts = Object.create(null);
+    const priorityCounts = Object.create(null);
+    let totalScreenshots = 0;
+
+    for (const f of allFeatures) {
+      if (f.status) statusCounts[f.status] = (statusCounts[f.status] || 0) + 1;
+      boardStatusCounts[f.boardStatus] = (boardStatusCounts[f.boardStatus] || 0) + 1;
+      priorityCounts[f.priority] = (priorityCounts[f.priority] || 0) + 1;
+      totalScreenshots += f.screenshots.length;
+    }
+
+    const distinctStatuses = Array.isArray(rawData.statuses) && rawData.statuses.length > 0
+      ? [...new Set([...rawData.statuses, ...Object.keys(statusCounts)])]
+      : Object.keys(statusCounts);
+
+    const distinctBoardStatuses = Array.isArray(rawData.boardStatuses) && rawData.boardStatuses.length > 0
+      ? [...new Set([...rawData.boardStatuses, ...Object.keys(boardStatusCounts)])]
+      : Object.keys(boardStatusCounts);
+
+    const distinctPriorities = Array.isArray(rawData.priorities) && rawData.priorities.length > 0
+      ? [...new Set([...rawData.priorities, ...Object.keys(priorityCounts)])]
+      : Object.keys(priorityCounts);
+
+    const model = {
+      schemaVersion: '1.0',
+      title: isNonEmptyString(rawData.title) ? rawData.title.trim() : '',
+      subtitle: isNonEmptyString(rawData.subtitle) ? rawData.subtitle.trim() : '',
+      description: isNonEmptyString(rawData.description) ? rawData.description.trim() : '',
+      version: rawData.version !== undefined ? rawData.version : 1,
+      updatedAt: isNonEmptyString(rawData.updatedAt) ? rawData.updatedAt.trim() : '',
+      principles: Array.isArray(rawData.principles)
+        ? rawData.principles.filter(isNonEmptyString).map((p) => p.trim())
+        : [],
+      facets: {
+        statuses: distinctStatuses,
+        boardStatuses: distinctBoardStatuses,
+        priorities: distinctPriorities,
+      },
+      summary: {
+        modules: normalizedModules.length,
+        features: allFeatures.length,
+        dependencyEdges: edges.length,
+        screenshots: totalScreenshots,
+        statusCounts,
+        boardStatusCounts,
+        priorityCounts,
+      },
+      modules: normalizedModules,
+      graph: {
+        nodes: allFeatures.map((f) => ({
+          id: f.id,
+          title: f.title,
+          moduleId: f.moduleId,
+          moduleTitle: f.moduleTitle,
+          status: f.status,
+          boardStatus: f.boardStatus,
+          priority: f.priority,
+          inDegree: f.dependencies.length,
+          outDegree: f.dependents.length,
+        })),
+        edges,
+      },
+    };
+
+    return {
+      ok: errors.length === 0,
+      errors,
+      warnings,
+      model,
+    };
+  }
+  return { DEFAULT_STATUSES, validateAndNormalize };
+})((file, id, screenshot, errors) => {
+    if (!assets[screenshot ? 'screenshots' : 'evidence'].has(file)) {
+      errors.push(id + ' 的附件路径未在构建时校验，请在源 JSON 中添加后重新构建。');
+    }
+  });
+  const storageKey = 'prd-mindmap:' + appMeta.docKey + ':' + encodeURIComponent(location.pathname) + ':v1';
+  let saved;
+  let storageWarning = '';
+  try {
+    saved = JSON.parse(localStorage.getItem(storageKey));
+  } catch {
+    storageWarning = '无法读取此浏览器的保存记录。';
+  }
+  const editor = (function createEditor(baseline, validate, saved) {
+  const clone = (value) => JSON.parse(JSON.stringify(value));
+  const idOf = (item) => typeof item?.id === 'string' ? item.id.trim() : '';
+  const index = (source) => new Map(source.modules.flatMap((module) => [
+    [idOf(module), { item: module }],
+    ...module.features.map((item) => [idOf(item), { item, module }]),
+  ]));
+  const protectedIds = index(baseline);
+  const initial = { source: clone(baseline), conflicts: [] };
+  const deleted = (source) => Array.isArray(source.deletedIds) ? source.deletedIds : [];
+  const isDeleted = (source, id) => deleted(source).some((value) => typeof value === 'string' && value.trim() === id);
+  const snapshots = saved?.snapshots;
+  function validSnapshot(snapshot) {
+    if (!snapshot || !Array.isArray(snapshot.conflicts) || !validate(snapshot.source).ok) return false;
+    const records = index(snapshot.source);
+    return [...protectedIds].every(([id, entry]) => {
+      const current = records.get(id);
+      return current && idOf(current.module) === idOf(entry.module);
+    }) && ![...records.keys()].some((id) => isDeleted(snapshot.source, id));
+  }
+  const restored = Array.isArray(snapshots) && Number.isInteger(saved.cursor)
+    && saved.cursor >= 0 && saved.cursor < snapshots.length && snapshots.every(validSnapshot);
+  let history = restored ? snapshots : [initial];
+  let cursor = restored ? saved.cursor : 0;
+  const current = () => history[cursor];
+
+  function commit(next) {
+    const result = validate(next.source);
+    if (!result.ok) throw new Error(result.errors.join('\n'));
+    history = [...history.slice(0, cursor + 1), next].slice(-41);
+    cursor = history.length - 1;
+  }
+
+  function patch(id, fields) {
+    const next = clone(current());
+    const item = id ? index(next.source).get(id)?.item : next.source;
+    if (!item) throw new Error('找不到要编辑的节点。');
+    const editable = id ? ['title', 'detail', 'notes', 'source', 'status'] : ['title'];
+    for (const key of editable) {
+      if (Object.hasOwn(fields, key)) item[key] = fields[key];
+    }
+    if (JSON.stringify(next) !== JSON.stringify(current())) commit(next);
+  }
+
+  function add(anchor, item, child) {
+    const next = clone(current());
+    const records = index(next.source);
+    const entry = records.get(anchor);
+    const id = idOf(item);
+    if (!id || records.has(id) || isDeleted(next.source, id)) throw new Error('编号不可用。');
+    if (!entry?.module) throw new Error('请选择一个需求节点。');
+    const parent = child ? anchor : entry.item.mindmapParentId;
+    entry.module.features.push({ ...clone(item), ...(parent && { mindmapParentId: parent }) });
+    commit(next);
+  }
+
+  function remove(id) {
+    if (!id || protectedIds.has(id)) throw new Error('根节点和构建时已发出的编号受保护。');
+    const next = clone(current());
+    const entry = index(next.source).get(id);
+    if (!entry?.module) throw new Error('找不到要删除的节点。');
+    entry.module.features = entry.module.features.filter((item) => idOf(item) !== id);
+    next.source.deletedIds = [...deleted(next.source), id];
+    commit(next);
+  }
+
+  function equal(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && equal(a[key], b[key]));
+  }
+
+  function preview(candidate) {
+    if (!Array.isArray(candidate?.modules)) throw new Error('候选 JSON 需要 modules 数组。');
+    const before = current();
+    const next = clone(before);
+    const records = index(next.source);
+    const seen = new Set();
+    const added = [];
+    const skipped = [];
+    const conflicts = [];
+
+    function register(item) {
+      const id = idOf(item);
+      if (!id || seen.has(id)) throw new Error('候选中的编号为空或重复。');
+      seen.add(id);
+      return id;
+    }
+
+    function compare(id, existing, incoming, excluded) {
+      const changes = Object.keys(incoming).filter((key) => !excluded.includes(key) && !equal(incoming[key], existing[key]));
+      if (!changes.length) return;
+      const conflict = {
+        id,
+        changes: changes.sort().map((key) => ({
+          key,
+          current: Object.hasOwn(existing, key) ? existing[key] : null,
+          incoming: incoming[key],
+        })),
+      };
+      conflicts.push(conflict);
+      const match = next.conflicts.findIndex((entry) => entry.id === id && equal(entry, conflict));
+      if (match === -1) next.conflicts.push(conflict);
+    }
+
+    for (const incoming of candidate.modules) {
+      const moduleId = register(incoming);
+      if (!Array.isArray(incoming.features)) throw new Error('候选模块需要 features 数组。');
+      const target = records.get(moduleId);
+      if (target?.module) throw new Error('模块编号与已有节点冲突：' + moduleId);
+      let module;
+      if (isDeleted(next.source, moduleId)) {
+        skipped.push(moduleId);
+      } else if (target) {
+        module = target.item;
+        compare(moduleId, module, incoming, ['id', 'features']);
+      } else {
+        module = { ...clone(incoming), features: [] };
+      }
+      for (const item of incoming.features) {
+        const id = register(item);
+        if (!module || isDeleted(next.source, id)) {
+          skipped.push(id);
+          continue;
+        }
+        const existing = records.get(id);
+        if (existing) {
+          if (!existing.module) throw new Error('节点编号与已有模块冲突：' + id);
+          compare(id, { ...existing.item, moduleId: idOf(existing.module) }, { ...item, moduleId }, ['id']);
+          continue;
+        }
+        module.features.push(clone(item));
+        added.push(id);
+      }
+      if (!target && module?.features.length) {
+        next.source.modules.push(module);
+        added.unshift(moduleId);
+      }
+    }
+
+    const errors = validate(next.source).errors;
+    return {
+      added, skipped, conflicts, errors,
+      changed: !equal(before, next),
+      apply() {
+        if (current() !== before) throw new Error('文档已改变，请重新预览。');
+        if (!equal(before, next)) commit(next);
+      },
+    };
+  }
+
+  return {
+    current, patch, add, remove, preview,
+    restored,
+    statuses: (defaults) => {
+      const statuses = current().source.statuses;
+      return Array.isArray(statuses) && statuses.length
+        ? [...new Set(statuses.filter((value) => typeof value === 'string' && value.trim()).map((value) => value.trim()))]
+        : defaults;
+    },
+    canUndo: () => cursor > 0,
+    canRedo: () => cursor < history.length - 1,
+    undo() { if (cursor > 0) cursor--; },
+    redo() { if (cursor < history.length - 1) cursor++; },
+    reset() { history = [initial]; cursor = 0; },
+    serialize: () => ({ snapshots: history, cursor }),
+    exportSource: () => JSON.stringify(current().source, null, 2) + '\n',
+  };
+})(baseline, validateAndNormalize, saved);
+
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -328,7 +1005,8 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
 
   const safeHref = (raw) => {
     const val = String(raw || '').trim();
-    if (!val || /^(?:javascript|vbscript|data|https?):/i.test(val)) return '#';
+    const clean = val.replace(/[\x00-\x20]/g, '');
+    if (!clean || /^[a-z][a-z0-9+.-]*:/i.test(clean) || /^[\/]/.test(clean) || clean.includes(String.fromCharCode(92))) return '#';
     return val;
   };
 
@@ -343,6 +1021,8 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
 
   let currentView = 'map';
   let expandAllCards = false;
+  const collapsedNodes = new Set();
+  const collapsedModules = new Set();
   let graphMode = 'focus'; // 'focus' | 'all'
   let graphOnlyLinked = false;
   const firstLinked = allFeatures.find((f) => f.dependencies.length > 0 || f.dependents.length > 0);
@@ -415,7 +1095,7 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
     if (q) {
       const hay = [
         f.id, f.title, f.moduleId, modTitle, f.status, f.boardStatus, f.priority,
-        f.phase, f.owner, f.detail, f.acceptance, f.risks,
+        f.phase, f.owner, f.detail, f.notes, f.source, f.acceptance, f.risks,
         f.dependencies.join(' '),
         f.evidence.map((ev) => ev.path + ' ' + ev.label).join(' '),
       ].join(' ').toLowerCase();
@@ -477,21 +1157,32 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
     '</div>';
   }
 
+  function hiddenByParent(feature) {
+    let parentId = feature.mindmapParentId;
+    while (parentId) {
+      if (collapsedNodes.has(parentId)) return true;
+      parentId = featureById.get(parentId)?.mindmapParentId;
+    }
+    return false;
+  }
+
   function renderMapView(state) {
     if (!state.modules.length) {
       viewMap.innerHTML = '<div class="empty-state"><strong>没有匹配的节点</strong>请调整关键词或三维筛选条件，或点击「重置筛选」。</div>';
       return;
     }
     viewMap.innerHTML =
-      '<div class="root-node"><strong>' + esc(model.title) + '</strong><small>当前命中 ' + state.modules.length + ' 模块 · ' + state.features.length + ' 节点（点击卡片打开详情抽屉，聚焦按 Enter/Space 展开卡片）</small></div>' +
+      '<div class="root-node"><strong data-root-title>' + esc(model.title) + '</strong><small>当前命中 ' + state.modules.length + ' 模块 · ' + state.features.length + ' 节点（双击节点标题可编辑）</small><button type="button" data-rename-root>编辑根标题</button></div>' +
       '<div class="tree">' +
       state.modules.map((m) =>
-        '<details class="branch" open>' +
-          '<summary><span class="twist" aria-hidden="true"></span><span class="mod-id">' + esc(m.id) + '</span><span>' + esc(m.title) + '</span><span class="mod-count">' + m.features.length + ' 项</span></summary>' +
+        '<details class="branch" data-module="' + esc(m.id) + '"' + (collapsedModules.has(m.id) ? '' : ' open') + '>' +
+          '<summary><span class="twist" aria-hidden="true"></span><span class="mod-id">' + esc(m.id) + '</span><span data-module-title>' + esc(m.title) + '</span><span class="mod-count">' + m.features.length + ' 项</span>' +
+          '<button type="button" class="mini-btn" data-rename-module>编辑模块标题</button></summary>' +
           (m.goal ? '<div class="mod-goal"><strong>模块目标：</strong>' + esc(m.goal) + '</div>' : '') +
           '<div class="leaves">' +
-          m.features.map((f) => {
+          m.features.filter((f) => !hiddenByParent(f)).map((f) => {
             const depTotal = f.dependencies.length + f.dependents.length;
+            const summary = [f.detail === f.title ? '' : f.detail, f.notes].filter(Boolean).join(' · ');
             return '<article class="leaf" tabindex="0" role="button" aria-expanded="' + String(expandAllCards) + '" data-feature-id="' + esc(f.id) + '">' +
               '<div class="leaf-head">' +
                 '<span class="leaf-id">' + esc(f.id) + '</span>' +
@@ -502,8 +1193,18 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
                 (f.screenshots.length ? '<span class="badge">图 ' + f.screenshots.length + '</span>' : '') +
               '</div>' +
               '<div class="leaf-title">' + esc(f.title) + '</div>' +
-              '<p class="leaf-desc">' + esc(f.detail) + '</p>' +
+              (f.mindmapParentId ? '<p class="lineage">↳ ' + esc(featureById.get(f.mindmapParentId)?.title) + '</p>' : '') +
+              (summary ? '<p class="leaf-desc">' + esc(summary) + '</p>' : '') +
+              (f.source ? '<p class="lineage">来源：' + esc(f.source) + '</p>' : '') +
+              (editor.current().conflicts.some((conflict) => conflict.id === f.id) ? '<span class="badge st-warn">待讨论</span>' : '') +
               '<div class="leaf-foot">' +
+                '<button type="button" class="mini-btn" data-rename>改标题</button>' +
+                '<button type="button" class="mini-btn" data-add-child>加子节点</button>' +
+                '<button type="button" class="mini-btn" data-add-sibling>加同级</button>' +
+                (allFeatures.some((item) => item.mindmapParentId === f.id)
+                  ? '<button type="button" class="mini-btn" data-collapse-node aria-expanded="' +
+                    String(!collapsedNodes.has(f.id)) + '">' + (collapsedNodes.has(f.id) ? '展开子节点' : '折叠子节点') + '</button>'
+                  : '') +
                 '<button type="button" class="mini-btn" data-toggle-card="' + esc(f.id) + '">' + (expandAllCards ? '收起预览' : '展开预览') + '</button>' +
                 '<button type="button" class="mini-btn" data-open-drawer="' + esc(f.id) + '">详情抽屉</button>' +
                 '<button type="button" class="mini-btn" data-jump-graph="' + esc(f.id) + '">关系网 ↗</button>' +
@@ -838,7 +1539,7 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
         '<button type="button" class="mini-btn" data-jump-graph="' + esc(f.id) + '">在关系网中查看 ↗</button>' +
         '<button type="button" class="mini-btn" data-jump-prd="' + esc(f.id) + '">定位 PRD 详单 ↗</button>' +
       '</div>' +
-      '<div class="drawer-sec"><h3>目标与说明</h3><p>' + esc(f.detail) + '</p></div>' +
+      editUi.form(f) +
       '<div class="drawer-sec"><h3>验收标准</h3><p>' + esc(f.acceptance || '待进一步细化，不代表已验收。') + '</p></div>' +
       '<div class="drawer-sec"><h3>风险与边界</h3><p>' + esc(f.risks || '暂无单独记录风险/边界。') + '</p></div>' +
       '<div class="drawer-sec"><h3>前置依赖 (' + f.dependencies.length + ') · 点击一键跳转</h3>' + renderDepChips(f.dependencies, '无明确前置依赖') + '</div>' +
@@ -850,6 +1551,7 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
       '</div>' +
       '<div class="drawer-sec"><h3>实测截图画廊 (' + f.screenshots.length + ')</h3>' + renderShotGallery(f, true) + '</div>';
 
+    editUi.bindForm(f, () => openDrawer(id, false), closeDrawer);
     drawer.hidden = false;
     drawerBackdrop.hidden = false;
     document.getElementById('drawerClose').focus();
@@ -955,13 +1657,279 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
   });
 
   document.getElementById('exportBtn').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(model, null, 2)], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = appMeta.downloadFileName || 'prd-mindmap.resolved.json';
-    a.click();
+    editUi.download(JSON.stringify(model, null, 2), appMeta.downloadFileName);
+  });
+
+  const editUi = (function mountEditor(editor, normalize, defaults, key, update, escape, stem) {
+  const byId = (id) => document.getElementById(id);
+  const feedback = byId('editFeedback');
+  const undo = byId('undoEdit');
+  const redo = byId('redoEdit');
+  const titleDialog = byId('titleDialog');
+  const mergeDialog = byId('mergeDialog');
+  const mergeText = byId('mergeText');
+  const mergePreview = byId('mergePreview');
+  const apply = byId('applyMerge');
+  let titleAction;
+  let pending;
+  let readingFile = 0;
+
+  function redraw() {
+    undo.disabled = !editor.canUndo();
+    redo.disabled = !editor.canRedo();
+    update(normalize(editor.current().source).model);
+  }
+
+  function change(action, message = '') {
+    try {
+      action();
+    } catch (error) {
+      feedback.textContent = error.message;
+      return false;
+    }
+    redraw();
+    try {
+      localStorage.setItem(key, JSON.stringify(editor.serialize()));
+      feedback.textContent = message || '已保存到此浏览器';
+    } catch {
+      feedback.textContent = '浏览器无法保存。请导出源 JSON，以免刷新后丢失。';
+    }
+    return true;
+  }
+
+  function title(label, value, action) {
+    byId('titleDialogHeading').textContent = label;
+    const input = byId('nodeTitleInput');
+    input.value = value;
+    byId('titleError').textContent = '';
+    titleAction = action;
+    titleOpener = document.activeElement;
+    titleDialog.showModal();
+    input.select();
+  }
+
+  function add(feature, child) {
+    title(child ? '新增子节点' : '新增同级节点', '', (value) => {
+      const source = editor.current().source;
+      const ids = new Set([
+        ...(Array.isArray(source.deletedIds) ? source.deletedIds.filter((id) => typeof id === 'string') : []),
+        ...source.modules.flatMap((module) => [module.id, ...module.features.map((node) => node.id)]),
+      ].map((id) => id.trim()));
+      let id;
+      do {
+        const value = crypto.getRandomValues(new Uint32Array(1))[0];
+        id = 'n.' + value.toString(16).padStart(8, '0');
+      } while (ids.has(id));
+      const status = editor.statuses(defaults)[0];
+      editor.add(feature.id, {
+        id,
+        title: value,
+        detail: value,
+        ...(status && { status }),
+      }, child);
+      return id;
+    });
+  }
+
+  let focusAfterAdd;
+  byId('titleForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const input = byId('nodeTitleInput');
+    const value = input.value.trim();
+    if (!value) {
+      byId('titleError').textContent = '请输入标题。';
+      return;
+    }
+    if (change(() => { focusAfterAdd = titleAction(value); })) {
+      titleDialog.close();
+      if (typeof focusAfterAdd === 'string') {
+        document.querySelector('[data-feature-id="' + CSS.escape(focusAfterAdd) + '"]')?.focus();
+      }
+    } else {
+      byId('titleError').textContent = feedback.textContent;
+    }
+  });
+  let titleOpener;
+  titleDialog.addEventListener('close', () => {
+    if (titleOpener?.matches('.leaf') && document.activeElement === titleOpener) {
+      titleOpener.querySelector('[data-rename]')?.focus();
+    }
+  });
+  byId('cancelTitle').onclick = () => titleDialog.close();
+
+  function download(json, filename) {
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function showValue(value) {
+    return value === null ? '（空）' : typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+  }
+
+  function conflictsHtml(conflicts) {
+    return conflicts.map(({ id, changes }) =>
+      '<section class="drawer-sec"><h3>待讨论 · ' + escape(id) + '</h3>' +
+        changes.map(({ key, current, incoming }) =>
+          '<p><strong>' + escape(key) + '</strong></p><div class="compare">' +
+          '<div><strong>当前</strong><pre>' + escape(showValue(current)) + '</pre></div>' +
+          '<div><strong>候选</strong><pre>' + escape(showValue(incoming)) + '</pre></div></div>'
+        ).join('') + '</section>'
+    ).join('');
+  }
+
+  function invalidatePreview() {
+    pending = undefined;
+    apply.disabled = true;
+    mergePreview.textContent = '';
+  }
+
+  byId('mergeOpen').onclick = () => {
+    invalidatePreview();
+    mergeDialog.showModal();
+  };
+  byId('mergeClose').onclick = () => mergeDialog.close();
+  mergeText.oninput = () => {
+    readingFile++;
+    invalidatePreview();
+  };
+  byId('mergeFile').onchange = async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    event.target.value = '';
+    const request = ++readingFile;
+    invalidatePreview();
+    try {
+      const text = await file.text();
+      if (request === readingFile) mergeText.value = text;
+    } catch {
+      if (request === readingFile) mergePreview.textContent = '读取文件失败，请重试。';
+    }
+  };
+  byId('previewMerge').onclick = () => {
+    invalidatePreview();
+    try {
+      const result = editor.preview(JSON.parse(mergeText.value));
+      const counts = '+' + result.added.length + ' 个新编号 · ' + result.skipped.length + ' 个墓碑跳过 · ' + result.conflicts.length + ' 处待讨论';
+      const listing = (label, items) => items.length ? '<p>' + label + escape(items.join('、')) + '</p>' : '';
+      mergePreview.innerHTML = '<p>' + counts + '</p>' + listing('新增：', result.added) +
+        listing('跳过：', result.skipped) + listing('无法合并：', result.errors) +
+        conflictsHtml(result.conflicts);
+      pending = result;
+      apply.disabled = result.errors.length > 0 || !result.changed;
+    } catch (error) {
+      mergePreview.textContent = '无法预览：' + error.message;
+    }
+  };
+  apply.onclick = () => {
+    if (pending && change(pending.apply, '已合并，可一次撤销')) mergeDialog.close();
+  };
+
+  byId('viewConflicts').onclick = () => {
+    byId('conflictList').innerHTML = conflictsHtml(editor.current().conflicts);
+    byId('conflictDialog').showModal();
+  };
+  byId('closeConflicts').onclick = () => byId('conflictDialog').close();
+
+  undo.onclick = () => change(editor.undo);
+  redo.onclick = () => change(editor.redo);
+  byId('resetSource').onclick = () => {
+    if (confirm('恢复构建时的内容？这会清除本页的编辑历史和待讨论记录。')) change(editor.reset, '已恢复构建版本');
+  };
+  byId('exportSource').onclick = () => download(editor.exportSource(), stem + '.json');
+
+  return {
+    redraw,
+    title,
+    add,
+    change,
+    download,
+    refreshControls() {
+      const count = editor.current().conflicts.length;
+      byId('viewConflicts').hidden = count === 0;
+      byId('viewConflicts').textContent = '待讨论 (' + count + ')';
+    },
+    form(feature) {
+      const status = editor.statuses(defaults);
+      return '<form id="featureEdit" class="drawer-sec edit-form">' +
+        '<label>说明<textarea name="detail" required rows="3">' + escape(feature.detail) + '</textarea></label>' +
+        '<label>备注<textarea name="notes" rows="2">' + escape(feature.notes) + '</textarea></label>' +
+        '<label>来源<input name="source" value="' + escape(feature.source) + '"></label>' +
+        '<label>状态<select name="status">' +
+        (!feature.status ? '<option value="">未填写</option>' : '') +
+        status.map((value) => '<option value="' + escape(value) + '"' +
+          (feature.status === value ? ' selected' : '') + '>' + escape(value) + '</option>').join('') +
+        '</select></label><div class="edit-actions"><button type="submit">保存详情</button>' +
+        '<button type="button" id="deleteNode">删除节点</button></div><p id="featureEditError" role="status"></p></form>';
+    },
+    bindForm(feature, reopen, close) {
+      const form = byId('featureEdit');
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        const fields = Object.fromEntries(new FormData(form));
+        if (!fields.status) delete fields.status;
+        for (const key of ['detail', 'notes', 'source', 'status']) {
+          if ((fields[key] ?? '') === (feature[key] ?? '')) delete fields[key];
+        }
+        if (change(() => editor.patch(feature.id, fields))) reopen();
+        else byId('featureEditError').textContent = feedback.textContent;
+      };
+      byId('deleteNode').onclick = () => {
+        if (change(() => editor.remove(feature.id))) close();
+        else byId('featureEditError').textContent = feedback.textContent;
+      };
+    },
+  };
+})(editor, validateAndNormalize, DEFAULT_STATUSES, storageKey, (updated) => {
+    model = updated;
+    allFeatures = model.modules.flatMap((m) => m.features);
+    featureById = new Map(allFeatures.map((f) => [f.id, f]));
+    document.querySelector('header h1').textContent = model.title;
+    document.title = model.title;
+    const filters = [modFilter, statusFilter, tierFilter];
+    const values = filters.map((filter) => filter.value);
+    initStatsAndFilters();
+    filters.forEach((filter, index) => {
+      if (Array.from(filter.options).some((option) => option.value === values[index])) filter.value = values[index];
+    });
+    editUi.refreshControls();
+    render();
+  }, esc, appMeta.stem);
+
+  document.getElementById('densityBtn').onclick = (event) => {
+    const detailed = viewMap.classList.toggle('detailed');
+    event.currentTarget.setAttribute('aria-pressed', String(detailed));
+    event.currentTarget.textContent = detailed ? '精简卡片' : '详尽卡片';
+  };
+  viewMap.addEventListener('toggle', (event) => {
+    const branch = event.target;
+    if (!branch.isConnected || !branch.matches('details[data-module]')) return;
+    if (branch.open) collapsedModules.delete(branch.dataset.module);
+    else collapsedModules.add(branch.dataset.module);
+  }, true);
+
+  function rename(feature) {
+    editUi.title('编辑节点标题', feature.title, (value) => {
+      editor.patch(feature.id, { title: value });
+      return feature.id;
+    });
+  }
+
+  function renameHeading(id, currentTitle, label) {
+    editUi.title(label, currentTitle, (value) => editor.patch(id, { title: value }));
+  }
+
+  viewMap.addEventListener('dblclick', (event) => {
+    if (event.target.closest('[data-root-title]')) {
+      renameHeading('', model.title, '编辑根标题');
+      return;
+    }
+    if (!event.target.closest('.leaf-title')) return;
+    const card = event.target.closest('.leaf');
+    if (card) rename(featureById.get(card.dataset.featureId));
   });
 
   document.getElementById('drawerClose').addEventListener('click', closeDrawer);
@@ -970,7 +1938,7 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
   lightbox.addEventListener('click', (ev) => { if (ev.target === lightbox) closeLightbox(); });
 
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') {
+    if (ev.key === 'Escape' && !ev.target.closest('dialog')) {
       if (lightbox.classList.contains('open')) {
         closeLightbox();
       } else if (!drawer.hidden) {
@@ -979,19 +1947,44 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
     }
   });
 
-  // Keyboard Enter/Space on focused card expands inline preview
   viewMap.addEventListener('keydown', (ev) => {
-    if (ev.key !== 'Enter' && ev.key !== ' ') return;
-    if (ev.target.closest('button, a')) return;
-    const card = ev.target.closest('.leaf');
-    if (card) {
+    if (!ev.target.matches('.leaf')) return;
+    const feature = featureById.get(ev.target.dataset.featureId);
+    if (ev.key === 'Enter' || (ev.key === 'Tab' && !ev.shiftKey)) {
       ev.preventDefault();
-      toggleCardInline(card);
+      editUi.add(feature, ev.key === 'Tab');
+    } else if (ev.key === ' ') {
+      ev.preventDefault();
+      toggleCardInline(ev.target);
     }
   });
 
   // Unified click delegation
   document.addEventListener('click', (ev) => {
+    if (ev.target.closest('[data-rename-root]')) {
+      renameHeading('', model.title, '编辑根标题');
+      return;
+    }
+    const renameModule = ev.target.closest('[data-rename-module]');
+    if (renameModule) {
+      ev.preventDefault();
+      const id = renameModule.closest('[data-module]').dataset.module;
+      const module = model.modules.find((entry) => entry.id === id);
+      renameHeading(id, module.title, '编辑模块标题');
+      return;
+    }
+    const cardAction = ev.target.closest('[data-rename], [data-add-child], [data-add-sibling], [data-collapse-node]');
+    if (cardAction) {
+      const feature = featureById.get(cardAction.closest('.leaf').dataset.featureId);
+      if (cardAction.hasAttribute('data-rename')) rename(feature);
+      else if (cardAction.hasAttribute('data-collapse-node')) {
+        if (collapsedNodes.has(feature.id)) collapsedNodes.delete(feature.id);
+        else collapsedNodes.add(feature.id);
+        render();
+        viewMap.querySelector('[data-feature-id="' + CSS.escape(feature.id) + '"] [data-collapse-node]')?.focus();
+      } else editUi.add(feature, cardAction.hasAttribute('data-add-child'));
+      return;
+    }
     const backBtn = ev.target.closest('#drawerBackBtn');
     if (backBtn) {
       const prev = drawerHistory.pop();
@@ -1075,13 +2068,14 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
 
     // Clicking card body (outside expanded extra box/links) opens detail drawer
     const card = ev.target.closest('.leaf');
-    if (card && !ev.target.closest('.card-extra, a, button')) {
+    if (card && !ev.target.closest('.card-extra, .leaf-title, a, button')) {
       openDrawer(card.dataset.featureId, true);
     }
   });
 
-  initStatsAndFilters();
-  render();
+  editUi.redraw();
+  document.getElementById('editFeedback').textContent = storageWarning ||
+    (editor.restored ? '已恢复浏览器中的编辑' : saved ? '无法恢复之前的编辑记录。' : '');
 })();
 </script>
 </body>

@@ -30,6 +30,16 @@ prd-mindmap check --input <prd.json> --out-dir <dir>
 
 旧参数仍然可用：`prd-mindmap --input <prd.json> --out-dir <dir> [--check]`。
 
+## 在 HTML 中编辑
+
+双击卡片标题改名。卡片聚焦时按 Tab 新增子节点、Enter 新增同级节点，或使用卡片按钮。详情抽屉可编辑说明、备注、来源和状态。根节点和构建时存在的编号受删除保护。
+
+浏览器会按构建内容和页面路径分别保存草稿及最近 40 步撤销记录。移动 HTML、重新构建或换浏览器前，请先导出源 JSON。若浏览器禁止本地存储，页面会提示导出。重置会清除这份草稿和历史。
+
+「非覆盖合并」接受包含 `modules` 的候选 JSON。已有编号保留当前值，差异会并列显示为「待讨论」，已删除编号会被跳过。预览通过后，可一次应用或撤销整批。新增附件须先在源文件里登记并重新构建，浏览器只接受本次构建已校验的附件路径。
+
+用「导出源 JSON」下载可编辑的源文件。请保留原有的附件相对路径和构建参数，再运行 `build` 和 `check`。「导出规范化 JSON」仍可下载当前视图使用的规范化数据。源 JSON 保留未知字段，子节点通过同模块的 `mindmapParentId` 记录父节点，已删除的新编号保留在 `deletedIds`。
+
 ## 参数
 
 | 参数 | 说明 |
@@ -54,13 +64,16 @@ prd-mindmap check --input <prd.json> --out-dir <dir>
 
 ```sh
 node test.cjs
+node --test test-editor.cjs
 ```
 
 ## JSON 结构与示例
 
-顶层包含 `title` 和 `modules`；每个模块包含 `id`、`title` 和 `features`，节点可填写 `status`、`acceptance`、`dependencies`、`evidence` 和 `screenshots`。截图项包含本地相对 `path` 和 `title`。
+顶层包含 `title` 和 `modules`；每个模块包含 `id`、`title` 和 `features`，节点可填写 `detail`（说明）、`notes`（备注）、`source`（来源）、`status`、`acceptance`、`dependencies`、`evidence` 和 `screenshots`。截图项包含本地相对 `path` 和 `title`。
 
 虚构示例见 `examples/sample-prd/`，打开其中生成的 HTML 即可离线预览。截图占位图位于 `examples/sample-prd/docs/prd/preview.svg`、`workflow.svg`、`summary.svg`。
+
+版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 许可
 

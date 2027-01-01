@@ -1,5 +1,10 @@
 'use strict';
 
+const { createHash } = require('node:crypto');
+const { createValidator } = require('./validate-document.cjs');
+const { createEditor } = require('./edit-state.cjs');
+const { mountEditor } = require('./editor-ui.cjs');
+
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
     '&': '&amp;',
@@ -184,8 +189,10 @@ function renderMarkdown(model, options = {}) {
 function renderHtml(model, options = {}) {
   const stem = options.stem || 'prd-mindmap';
   const payload = safeJsonForScript(model);
+  const source = safeJsonForScript(options.source || model);
+  const docKey = createHash('sha256').update(stem).update('\0').update(source).digest('hex');
   const metaJson = safeJsonForScript({
-    stem,
+    stem, docKey,
     downloadFileName: `${stem}.resolved.json`,
   });
 
@@ -307,6 +314,7 @@ button.tab-btn.active,button.toggle-btn.active{background:var(--accent-soft);col
 .branch[open]>summary .twist::after{content:'-'}
 .branch>summary .mod-id{font:700 12px/1 var(--mono);padding:3px 7px;border-radius:6px;background:var(--accent);color:#fff}
 .branch>summary .mod-count{margin-left:auto;font-size:12px;font-weight:500;color:var(--text-muted)}
+.branch>summary [data-rename-module],.branch>summary .mod-count{flex-shrink:0;white-space:nowrap}
 .mod-goal{margin:8px 0 0 18px;padding:8px 12px;border-left:3px solid var(--accent);background:var(--surface-subtle);border-radius:0 8px 8px 0;font-size:12.5px;color:var(--text-secondary)}
 .leaves{margin:10px 0 12px 18px;padding-left:16px;border-left:2px solid var(--border);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
 .leaf{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:13px 14px;cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:border-color .15s,box-shadow .15s,transform .12s}
@@ -315,7 +323,7 @@ button.tab-btn.active,button.toggle-btn.active{background:var(--accent-soft);col
 .leaf-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .leaf-id{font:700 12px/1.2 var(--mono);color:var(--accent)}
 .leaf-title{font-size:14.5px;font-weight:650;color:var(--text);line-height:1.38}
-.leaf-desc{margin:0;font-size:12.5px;color:var(--text-secondary);line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.leaf-desc{margin:0;font-size:12.5px;color:var(--text-secondary);line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .leaf-foot{margin-top:auto;padding-top:8px;border-top:1px solid var(--border);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .mini-btn{padding:3px 8px;font-size:11.5px;border-radius:6px;background:var(--surface-subtle);border:1px solid var(--border);color:var(--text-secondary)}
 .mini-btn:hover{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-border)}
@@ -416,6 +424,32 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
   .branch:before{left:-16px;width:15px}
   header.hero h1{font-size:22px}
 }
+.wrap,.drawer,dialog,header{overflow-wrap:anywhere}
+.toolbar-row select,.branch>summary>*{min-width:0;max-width:100%}
+.badge{white-space:normal}
+.leaf-title{cursor:text}
+.leaf .lineage{color:var(--text-secondary);margin:0;font-size:12px}
+.detailed .leaf-desc{-webkit-line-clamp:unset;white-space:pre-wrap}
+.edit-actions{display:flex;flex-wrap:wrap;gap:6px}
+.edit-form{display:grid;gap:10px}
+.edit-form label,dialog label{display:grid;gap:4px}
+textarea{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;padding:8px;resize:vertical;width:100%}
+dialog{color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:14px;width:min(680px,calc(100% - 24px));max-height:90dvh;box-shadow:var(--shadow-lg)}
+dialog::backdrop{background:rgba(12,19,34,.55)}
+dialog h2{margin-top:0}
+dialog .edit-actions{margin-top:10px}
+dialog input{max-width:100%}
+.compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.compare pre{white-space:pre-wrap;margin:4px 0;overflow-wrap:anywhere}
+#editFeedback{flex-basis:100%;font-size:12px;color:var(--text-secondary);white-space:pre-line}
+#editFeedback:empty,#featureEditError:empty,#titleError:empty{display:none}
+@media(max-width:680px){
+  .toolbar{position:static}
+  .branch>summary{gap:6px;padding-inline:8px}
+  .branch>summary .mod-id{flex-shrink:0;white-space:nowrap}
+  input[type="search"]{min-width:0;flex-basis:100%}
+  .leaves{grid-template-columns:minmax(0,1fr);margin-left:5px;padding-left:8px}
+}
 </style>
 </head>
 <body>
@@ -428,7 +462,8 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
     </div>
     <div class="hero-actions">
       <button type="button" class="hero-btn" id="themeBtn" aria-label="切换明暗主题">切换暗色</button>
-      <button type="button" class="hero-btn" id="exportBtn">导出 JSON</button>
+      <button type="button" class="hero-btn" id="exportBtn">导出规范化 JSON</button>
+      <button type="button" class="hero-btn" id="exportSource">导出源 JSON</button>
     </div>
   </div>
 </header>
@@ -439,7 +474,7 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
   <section class="panel">
     <div class="toolbar">
       <div class="toolbar-row">
-        <input id="q" type="search" placeholder="搜索编号、功能名、目标说明、验收标准、依赖或证据..." aria-label="关键词搜索">
+        <input id="q" type="search" placeholder="搜索编号、名称、说明或来源…" aria-label="关键词搜索">
         <select id="modFilter" aria-label="模块筛选"></select>
         <select id="statusFilter" aria-label="状态筛选"></select>
         <select id="tierFilter" aria-label="入板与优先级筛选"></select>
@@ -454,12 +489,21 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
         </div>
         <div id="mapActions" style="display:flex;gap:6px;flex-wrap:wrap;margin-left:auto">
           <button type="button" class="toggle-btn" id="expandCardsBtn">展开全部卡片</button>
+          <button type="button" id="densityBtn" aria-pressed="false">详尽卡片</button>
           <button type="button" id="openModsBtn">展开模块</button>
           <button type="button" id="closeModsBtn">收起模块</button>
         </div>
       </div>
     </div>
 
+    <div class="toolbar-row edit-actions" style="margin-top:12px">
+      <button type="button" id="undoEdit">撤销</button>
+      <button type="button" id="redoEdit">重做</button>
+      <button type="button" id="mergeOpen">非覆盖合并</button>
+      <button type="button" id="viewConflicts" hidden></button>
+      <button type="button" id="resetSource">重置回构建基准</button>
+      <div id="editFeedback" role="status"></div>
+    </div>
     <div class="toolbar-meta">
       <div id="count" aria-live="polite"></div>
       <div class="legend" id="legend"></div>
@@ -473,7 +517,7 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
 
   <footer class="page-foot">
     <span>版本 v${escapeHtml(model.version)}${model.updatedAt ? ' · 更新 ' + escapeHtml(model.updatedAt) : ''} · 零外链纯离线 HTML</span>
-    <span>快捷键：卡片聚焦后按 Enter/Space 展开预览 · 点击卡片打开详情抽屉 · Esc 关闭灯箱或抽屉</span>
+    <span>快捷键：聚焦卡片后按 Enter 新增同级、Tab 新增子节点、空格展开预览 · Shift+Tab 向前移动焦点</span>
   </footer>
 </main>
 
@@ -505,15 +549,59 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
   </div>
 </div>
 
+<dialog id="titleDialog" aria-labelledby="titleDialogHeading">
+  <h2 id="titleDialogHeading"></h2>
+  <form id="titleForm">
+    <label>标题<input id="nodeTitleInput" autofocus required></label>
+    <p id="titleError" role="status"></p>
+    <div class="edit-actions"><button type="submit">保存标题</button><button type="button" id="cancelTitle">取消</button></div>
+  </form>
+</dialog>
+<dialog id="mergeDialog" aria-labelledby="mergeHeading">
+  <h2 id="mergeHeading">非覆盖合并</h2>
+  <label>选取候选 JSON<input type="file" id="mergeFile" accept=".json,application/json"></label>
+  <label>或粘贴候选 JSON<textarea id="mergeText" rows="6"></textarea></label>
+  <div class="edit-actions">
+    <button type="button" id="previewMerge">预览合并</button>
+    <button type="button" id="applyMerge" disabled>确认合并</button>
+    <button type="button" id="mergeClose">关闭</button>
+  </div>
+  <div id="mergePreview" aria-live="polite"></div>
+</dialog>
+<dialog id="conflictDialog" aria-labelledby="conflictHeading">
+  <h2 id="conflictHeading">待讨论</h2><div id="conflictList"></div>
+  <button type="button" id="closeConflicts">关闭</button>
+</dialog>
+<script id="prd-source" type="application/json">${source}</script>
 <script id="prd-data" type="application/json">${payload}</script>
 <script id="prd-meta" type="application/json">${metaJson}</script>
 <script>
 (function () {
   'use strict';
-  const model = JSON.parse(document.getElementById('prd-data').textContent);
+  let model = JSON.parse(document.getElementById('prd-data').textContent);
   const appMeta = JSON.parse(document.getElementById('prd-meta').textContent);
-  const allFeatures = model.modules.flatMap((m) => m.features);
-  const featureById = new Map(allFeatures.map((f) => [f.id, f]));
+  let allFeatures = model.modules.flatMap((m) => m.features);
+  let featureById = new Map(allFeatures.map((f) => [f.id, f]));
+  const baseline = JSON.parse(document.getElementById('prd-source').textContent);
+  const assets = {
+    evidence: new Set(allFeatures.flatMap((f) => f.evidence.map((entry) => entry.path))),
+    screenshots: new Set(allFeatures.flatMap((f) => f.screenshots.map((entry) => entry.path))),
+  };
+  const { validateAndNormalize, DEFAULT_STATUSES } = (${createValidator.toString()})((file, id, screenshot, errors) => {
+    if (!assets[screenshot ? 'screenshots' : 'evidence'].has(file)) {
+      errors.push(id + ' 的附件路径未在构建时校验，请在源 JSON 中添加后重新构建。');
+    }
+  });
+  const storageKey = 'prd-mindmap:' + appMeta.docKey + ':' + encodeURIComponent(location.pathname) + ':v1';
+  let saved;
+  let storageWarning = '';
+  try {
+    saved = JSON.parse(localStorage.getItem(storageKey));
+  } catch {
+    storageWarning = '无法读取此浏览器的保存记录。';
+  }
+  const editor = (${createEditor.toString()})(baseline, validateAndNormalize, saved);
+
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -521,7 +609,8 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
 
   const safeHref = (raw) => {
     const val = String(raw || '').trim();
-    if (!val || /^(?:javascript|vbscript|data|https?):/i.test(val)) return '#';
+    const clean = val.replace(/[\\x00-\\x20]/g, '');
+    if (!clean || /^[a-z][a-z0-9+.-]*:/i.test(clean) || /^[\\/]/.test(clean) || clean.includes(String.fromCharCode(92))) return '#';
     return val;
   };
 
@@ -536,6 +625,8 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
 
   let currentView = 'map';
   let expandAllCards = false;
+  const collapsedNodes = new Set();
+  const collapsedModules = new Set();
   let graphMode = 'focus'; // 'focus' | 'all'
   let graphOnlyLinked = false;
   const firstLinked = allFeatures.find((f) => f.dependencies.length > 0 || f.dependents.length > 0);
@@ -608,7 +699,7 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
     if (q) {
       const hay = [
         f.id, f.title, f.moduleId, modTitle, f.status, f.boardStatus, f.priority,
-        f.phase, f.owner, f.detail, f.acceptance, f.risks,
+        f.phase, f.owner, f.detail, f.notes, f.source, f.acceptance, f.risks,
         f.dependencies.join(' '),
         f.evidence.map((ev) => ev.path + ' ' + ev.label).join(' '),
       ].join(' ').toLowerCase();
@@ -670,21 +761,32 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
     '</div>';
   }
 
+  function hiddenByParent(feature) {
+    let parentId = feature.mindmapParentId;
+    while (parentId) {
+      if (collapsedNodes.has(parentId)) return true;
+      parentId = featureById.get(parentId)?.mindmapParentId;
+    }
+    return false;
+  }
+
   function renderMapView(state) {
     if (!state.modules.length) {
       viewMap.innerHTML = '<div class="empty-state"><strong>没有匹配的节点</strong>请调整关键词或三维筛选条件，或点击「重置筛选」。</div>';
       return;
     }
     viewMap.innerHTML =
-      '<div class="root-node"><strong>' + esc(model.title) + '</strong><small>当前命中 ' + state.modules.length + ' 模块 · ' + state.features.length + ' 节点（点击卡片打开详情抽屉，聚焦按 Enter/Space 展开卡片）</small></div>' +
+      '<div class="root-node"><strong data-root-title>' + esc(model.title) + '</strong><small>当前命中 ' + state.modules.length + ' 模块 · ' + state.features.length + ' 节点（双击节点标题可编辑）</small><button type="button" data-rename-root>编辑根标题</button></div>' +
       '<div class="tree">' +
       state.modules.map((m) =>
-        '<details class="branch" open>' +
-          '<summary><span class="twist" aria-hidden="true"></span><span class="mod-id">' + esc(m.id) + '</span><span>' + esc(m.title) + '</span><span class="mod-count">' + m.features.length + ' 项</span></summary>' +
+        '<details class="branch" data-module="' + esc(m.id) + '"' + (collapsedModules.has(m.id) ? '' : ' open') + '>' +
+          '<summary><span class="twist" aria-hidden="true"></span><span class="mod-id">' + esc(m.id) + '</span><span data-module-title>' + esc(m.title) + '</span><span class="mod-count">' + m.features.length + ' 项</span>' +
+          '<button type="button" class="mini-btn" data-rename-module>编辑模块标题</button></summary>' +
           (m.goal ? '<div class="mod-goal"><strong>模块目标：</strong>' + esc(m.goal) + '</div>' : '') +
           '<div class="leaves">' +
-          m.features.map((f) => {
+          m.features.filter((f) => !hiddenByParent(f)).map((f) => {
             const depTotal = f.dependencies.length + f.dependents.length;
+            const summary = [f.detail === f.title ? '' : f.detail, f.notes].filter(Boolean).join(' · ');
             return '<article class="leaf" tabindex="0" role="button" aria-expanded="' + String(expandAllCards) + '" data-feature-id="' + esc(f.id) + '">' +
               '<div class="leaf-head">' +
                 '<span class="leaf-id">' + esc(f.id) + '</span>' +
@@ -695,8 +797,18 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
                 (f.screenshots.length ? '<span class="badge">图 ' + f.screenshots.length + '</span>' : '') +
               '</div>' +
               '<div class="leaf-title">' + esc(f.title) + '</div>' +
-              '<p class="leaf-desc">' + esc(f.detail) + '</p>' +
+              (f.mindmapParentId ? '<p class="lineage">↳ ' + esc(featureById.get(f.mindmapParentId)?.title) + '</p>' : '') +
+              (summary ? '<p class="leaf-desc">' + esc(summary) + '</p>' : '') +
+              (f.source ? '<p class="lineage">来源：' + esc(f.source) + '</p>' : '') +
+              (editor.current().conflicts.some((conflict) => conflict.id === f.id) ? '<span class="badge st-warn">待讨论</span>' : '') +
               '<div class="leaf-foot">' +
+                '<button type="button" class="mini-btn" data-rename>改标题</button>' +
+                '<button type="button" class="mini-btn" data-add-child>加子节点</button>' +
+                '<button type="button" class="mini-btn" data-add-sibling>加同级</button>' +
+                (allFeatures.some((item) => item.mindmapParentId === f.id)
+                  ? '<button type="button" class="mini-btn" data-collapse-node aria-expanded="' +
+                    String(!collapsedNodes.has(f.id)) + '">' + (collapsedNodes.has(f.id) ? '展开子节点' : '折叠子节点') + '</button>'
+                  : '') +
                 '<button type="button" class="mini-btn" data-toggle-card="' + esc(f.id) + '">' + (expandAllCards ? '收起预览' : '展开预览') + '</button>' +
                 '<button type="button" class="mini-btn" data-open-drawer="' + esc(f.id) + '">详情抽屉</button>' +
                 '<button type="button" class="mini-btn" data-jump-graph="' + esc(f.id) + '">关系网 ↗</button>' +
@@ -1031,7 +1143,7 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
         '<button type="button" class="mini-btn" data-jump-graph="' + esc(f.id) + '">在关系网中查看 ↗</button>' +
         '<button type="button" class="mini-btn" data-jump-prd="' + esc(f.id) + '">定位 PRD 详单 ↗</button>' +
       '</div>' +
-      '<div class="drawer-sec"><h3>目标与说明</h3><p>' + esc(f.detail) + '</p></div>' +
+      editUi.form(f) +
       '<div class="drawer-sec"><h3>验收标准</h3><p>' + esc(f.acceptance || '待进一步细化，不代表已验收。') + '</p></div>' +
       '<div class="drawer-sec"><h3>风险与边界</h3><p>' + esc(f.risks || '暂无单独记录风险/边界。') + '</p></div>' +
       '<div class="drawer-sec"><h3>前置依赖 (' + f.dependencies.length + ') · 点击一键跳转</h3>' + renderDepChips(f.dependencies, '无明确前置依赖') + '</div>' +
@@ -1043,6 +1155,7 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
       '</div>' +
       '<div class="drawer-sec"><h3>实测截图画廊 (' + f.screenshots.length + ')</h3>' + renderShotGallery(f, true) + '</div>';
 
+    editUi.bindForm(f, () => openDrawer(id, false), closeDrawer);
     drawer.hidden = false;
     drawerBackdrop.hidden = false;
     document.getElementById('drawerClose').focus();
@@ -1148,13 +1261,56 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
   });
 
   document.getElementById('exportBtn').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(model, null, 2)], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = appMeta.downloadFileName || 'prd-mindmap.resolved.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    editUi.download(JSON.stringify(model, null, 2), appMeta.downloadFileName);
+  });
+
+  const editUi = (${mountEditor.toString()})(editor, validateAndNormalize, DEFAULT_STATUSES, storageKey, (updated) => {
+    model = updated;
+    allFeatures = model.modules.flatMap((m) => m.features);
+    featureById = new Map(allFeatures.map((f) => [f.id, f]));
+    document.querySelector('header h1').textContent = model.title;
+    document.title = model.title;
+    const filters = [modFilter, statusFilter, tierFilter];
+    const values = filters.map((filter) => filter.value);
+    initStatsAndFilters();
+    filters.forEach((filter, index) => {
+      if (Array.from(filter.options).some((option) => option.value === values[index])) filter.value = values[index];
+    });
+    editUi.refreshControls();
+    render();
+  }, esc, appMeta.stem);
+
+  document.getElementById('densityBtn').onclick = (event) => {
+    const detailed = viewMap.classList.toggle('detailed');
+    event.currentTarget.setAttribute('aria-pressed', String(detailed));
+    event.currentTarget.textContent = detailed ? '精简卡片' : '详尽卡片';
+  };
+  viewMap.addEventListener('toggle', (event) => {
+    const branch = event.target;
+    if (!branch.isConnected || !branch.matches('details[data-module]')) return;
+    if (branch.open) collapsedModules.delete(branch.dataset.module);
+    else collapsedModules.add(branch.dataset.module);
+  }, true);
+
+  function rename(feature) {
+    editUi.title('编辑节点标题', feature.title, (value) => {
+      editor.patch(feature.id, { title: value });
+      return feature.id;
+    });
+  }
+
+  function renameHeading(id, currentTitle, label) {
+    editUi.title(label, currentTitle, (value) => editor.patch(id, { title: value }));
+  }
+
+  viewMap.addEventListener('dblclick', (event) => {
+    if (event.target.closest('[data-root-title]')) {
+      renameHeading('', model.title, '编辑根标题');
+      return;
+    }
+    if (!event.target.closest('.leaf-title')) return;
+    const card = event.target.closest('.leaf');
+    if (card) rename(featureById.get(card.dataset.featureId));
   });
 
   document.getElementById('drawerClose').addEventListener('click', closeDrawer);
@@ -1163,7 +1319,7 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
   lightbox.addEventListener('click', (ev) => { if (ev.target === lightbox) closeLightbox(); });
 
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') {
+    if (ev.key === 'Escape' && !ev.target.closest('dialog')) {
       if (lightbox.classList.contains('open')) {
         closeLightbox();
       } else if (!drawer.hidden) {
@@ -1172,19 +1328,44 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
     }
   });
 
-  // Keyboard Enter/Space on focused card expands inline preview
   viewMap.addEventListener('keydown', (ev) => {
-    if (ev.key !== 'Enter' && ev.key !== ' ') return;
-    if (ev.target.closest('button, a')) return;
-    const card = ev.target.closest('.leaf');
-    if (card) {
+    if (!ev.target.matches('.leaf')) return;
+    const feature = featureById.get(ev.target.dataset.featureId);
+    if (ev.key === 'Enter' || (ev.key === 'Tab' && !ev.shiftKey)) {
       ev.preventDefault();
-      toggleCardInline(card);
+      editUi.add(feature, ev.key === 'Tab');
+    } else if (ev.key === ' ') {
+      ev.preventDefault();
+      toggleCardInline(ev.target);
     }
   });
 
   // Unified click delegation
   document.addEventListener('click', (ev) => {
+    if (ev.target.closest('[data-rename-root]')) {
+      renameHeading('', model.title, '编辑根标题');
+      return;
+    }
+    const renameModule = ev.target.closest('[data-rename-module]');
+    if (renameModule) {
+      ev.preventDefault();
+      const id = renameModule.closest('[data-module]').dataset.module;
+      const module = model.modules.find((entry) => entry.id === id);
+      renameHeading(id, module.title, '编辑模块标题');
+      return;
+    }
+    const cardAction = ev.target.closest('[data-rename], [data-add-child], [data-add-sibling], [data-collapse-node]');
+    if (cardAction) {
+      const feature = featureById.get(cardAction.closest('.leaf').dataset.featureId);
+      if (cardAction.hasAttribute('data-rename')) rename(feature);
+      else if (cardAction.hasAttribute('data-collapse-node')) {
+        if (collapsedNodes.has(feature.id)) collapsedNodes.delete(feature.id);
+        else collapsedNodes.add(feature.id);
+        render();
+        viewMap.querySelector('[data-feature-id="' + CSS.escape(feature.id) + '"] [data-collapse-node]')?.focus();
+      } else editUi.add(feature, cardAction.hasAttribute('data-add-child'));
+      return;
+    }
     const backBtn = ev.target.closest('#drawerBackBtn');
     if (backBtn) {
       const prev = drawerHistory.pop();
@@ -1268,13 +1449,14 @@ footer.page-foot{margin-top:18px;font-size:12px;color:var(--text-muted);display:
 
     // Clicking card body (outside expanded extra box/links) opens detail drawer
     const card = ev.target.closest('.leaf');
-    if (card && !ev.target.closest('.card-extra, a, button')) {
+    if (card && !ev.target.closest('.card-extra, .leaf-title, a, button')) {
       openDrawer(card.dataset.featureId, true);
     }
   });
 
-  initStatsAndFilters();
-  render();
+  editUi.redraw();
+  document.getElementById('editFeedback').textContent = storageWarning ||
+    (editor.restored ? '已恢复浏览器中的编辑' : saved ? '无法恢复之前的编辑记录。' : '');
 })();
 </script>
 </body>

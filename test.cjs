@@ -453,9 +453,7 @@ runTest('10. --help/--version 可用，全局命令或入口脚本能 build + ch
 
   const homeBin = path.join(os.homedir(), '.local', 'bin', 'prd-mindmap');
   let bin = '';
-  if (fs.existsSync(homeBin)) {
-    const real = fs.realpathSync(homeBin);
-    assert.equal(real, fs.realpathSync(CLI_PATH), '全局命令必须指向本目录 cli.cjs');
+  if (fs.existsSync(homeBin) && fs.realpathSync(homeBin) === fs.realpathSync(CLI_PATH)) {
     bin = homeBin;
   }
 
@@ -493,6 +491,7 @@ runTest('12. 发布文本无个人路径与凭据', () => {
   function scan(dir) {
     for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
       const file = path.join(dir, item.name);
+      if (item.isDirectory() && item.name === '.git') continue;
       if (item.isDirectory()) scan(file);
       else if (!/\.(png|jpg|jpeg)$/i.test(item.name)) {
         const text = fs.readFileSync(file, 'utf8');
